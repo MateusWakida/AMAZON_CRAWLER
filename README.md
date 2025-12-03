@@ -1,178 +1,147 @@
-📦 Amazon Distributed Crawler
+# 📦 Amazon Distributed Crawler
 
-Sistema distribuído para monitorar produtos da Amazon com Jobs, Tasks e Worker assíncrono.
+Sistema distribuído para monitoramento de produtos da Amazon.\
+A API gerencia o cadastro de produtos e a criação de jobs; um worker
+assíncrono separado processa as tasks e gera snapshots das coletas.\
+O objetivo é ter uma base simples, leve e escalável, fácil de evoluir.
 
-Este projeto implementa uma arquitetura simples e escalável para coleta de dados de produtos da Amazon.
-A ideia é ter um “mini Scrapy Cloud”, onde a API cria jobs de monitoramento e um worker separado processa as tasks e salva snapshots das coletas.
+------------------------------------------------------------------------
 
-Tudo funciona usando:
+## 🧱 Recursos principais
 
-FastAPI (API)
+-   Cadastro de sites (ex.: Amazon Brasil)\
+-   Cadastro de produtos (ASIN + URL)\
+-   Criação de jobs de monitoramento\
+-   Geração automática de tasks pendentes\
+-   Worker assíncrono que processa uma task por vez\
+-   Registro de snapshots por execução\
+-   Rotas para reprocessar jobs\
+-   Logs estruturados em JSON\
+-   Estrutura preparada para futura integração com Redis/filas
 
-SQLite (banco local)
+------------------------------------------------------------------------
 
-SQLAlchemy Async
+## 🚀 Como funciona (resumo)
 
-Worker assíncrono
-
-httpx (para acessar a página real do produto)
-
-Logs estruturados em JSON
-
-🧱 Funcionalidades
-
-Cadastro de Sites (ex: Amazon BR)
-
-Cadastro de Produtos (ASIN + URL)
-
-Criação de Jobs para monitorar produtos
-
-Criação automática de Tasks pendentes
-
-Worker roda separado e processa task por task
-
-Armazena um snapshot por execução
-
-Rotas para reprocessar jobs e atualizar o produto
-
-Logs estruturados em JSON (pronto para observabilidade)
-
-Estrutura preparada para futura implementação com fila (Redis)
-
-🚀 Fluxo de funcionamento
-
-Cadastre um produto via API.
-
-Crie um job para monitorar esse produto.
-
-O job gera uma task pendente.
-
-Rode o worker (python worker.py).
-
-O worker pega a task, acessa o link do produto e grava um snapshot.
-
-Consulte os snapshots pela API.
+1.  Cadastre um produto via API\
+2.  Crie um job para esse produto\
+3.  O sistema cria automaticamente uma task pendente\
+4.  Rode o worker (`python worker.py`)\
+5.  O worker executa a coleta e salva um snapshot\
+6.  Consulte o histórico via API
 
 Simples e direto.
 
-📁 Estrutura do projeto
-amazon_crawler/
-├─ app/
-│  ├─ main.py
-│  ├─ db.py
-│  ├─ models.py
-│  ├─ schemas.py
-│  ├─ core/
-│  │   ├─ config.py
-│  │   └─ logger.py
-│  └─ services/
-│      └─ amazon_client.py
-├─ worker.py
-├─ requirements.txt
-└─ .env
+------------------------------------------------------------------------
 
-🛠️ Como rodar
-Instalar dependências
+## 📁 Estrutura do projeto
+
+    amazon_crawler/
+    │
+    ├─ app/
+    │  ├─ main.py
+    │  ├─ db.py
+    │  ├─ models.py
+    │  ├─ schemas.py
+    │  ├─ core/
+    │  │  ├─ config.py
+    │  │  └─ logger.py
+    │  └─ services/
+    │     └─ amazon_client.py
+    │
+    ├─ worker.py
+    ├─ requirements.txt
+    └─ .env
+
+------------------------------------------------------------------------
+
+## 🛠️ Rodando o projeto
+
+### 1. Instale as dependências:
+
+``` bash
 pip install -r requirements.txt
+```
 
-Subir a API
+### 2. Inicie a API:
+
+``` bash
 uvicorn app.main:app --reload
+```
 
-Rodar o worker (em outro terminal)
+### 3. Rode o worker (em outro terminal):
+
+``` bash
 python worker.py
+```
 
-🔗 Rotas principais
+------------------------------------------------------------------------
 
-Todas documentadas automaticamente em:
+## 📚 Documentação da API
 
-http://127.0.0.1:8000/docs
+A documentação automática está disponível em:
 
-Criar Site
+    http://127.0.0.1:8000/docs
 
-POST /sites
+------------------------------------------------------------------------
 
-Criar Produto
+## 🔗 Endpoints principais
 
-POST /products
+  Ação               Método / Rota
+  ------------------ ----------------------------------------
+  Criar site         `POST /sites`
+  Criar produto      `POST /products`
+  Criar job          `POST /products/{product_id}/jobs`
+  Reprocessar job    `POST /jobs/{job_id}/reprocess`
+  Listar snapshots   `GET /products/{product_id}/snapshots`
 
-Criar Job para um produto
+------------------------------------------------------------------------
 
-POST /products/{product_id}/jobs
+## 🧪 Exemplo rápido
 
-Reprocessar um job
+### Criar site:
 
-POST /jobs/{job_id}/reprocess
-
-Listar snapshots de um produto
-
-GET /products/{product_id}/snapshots
-
-🧪 Exemplo rápido de uso
-
-Criar site:
-
+``` json
 {
   "name": "Amazon BR",
   "base_url": "https://www.amazon.com.br"
 }
+```
 
+### Criar produto:
 
-Criar produto:
-
+``` json
 {
   "site_id": 1,
   "asin": "B0CHX9RCNM",
   "url": "https://www.amazon.com.br/dp/B0CHX9RCNM",
   "name": "Echo Pop"
 }
+```
 
+### Criar job:
 
-Criar job:
+    POST /products/1/jobs
 
-POST /products/1/jobs
+### Rodar worker:
 
-Rodar worker:
+    python worker.py
 
-python worker.py
+### Consultar snapshots:
 
+    GET /products/1/snapshots
 
-Ver snapshot:
+------------------------------------------------------------------------
 
-GET /products/1/snapshots
+## ⚙️ Como funciona a coleta
 
-⚙️ Como funciona a coleta real
+A coleta usa a URL real do produto e armazena:
 
-A coleta usa a URL do produto da Amazon:
+-   status code\
+-   tamanho da página\
+-   título da página\
+-   conteúdo bruto (`raw_payload`)
 
-Faz request com httpx
+Toda a lógica está em:
 
-Captura:
-
-status code
-
-tamanho da página
-
-title da página
-
-Armazena no campo raw_payload
-
-O campo price e rating estão prontos para receber dados reais no futuro.
-
-A lógica fica isolada em:
-
-app/services/amazon_client.py
-
-
-Basta trocar a implementação para conectar com a API oficial da Amazon.
-
-🎯 Próximos passos (já preparados)
-
-Substituir busca de tasks no DB por fila Redis
-
-Dashboard simples em React
-
-A base está toda pronta para evoluir para uma plataforma distribuída maior.
-
-📜 Licença
-
-Livre para uso e modificação.
+    app/services/amazon_client.py
